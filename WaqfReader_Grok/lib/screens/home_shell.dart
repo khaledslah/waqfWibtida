@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/display_settings_sheet.dart';
+import '../widgets/onboarding_tutorial.dart';
 import 'index_screen.dart';
 import 'mushaf_screen.dart';
 import 'my_mushaf_screen.dart';
@@ -10,7 +11,10 @@ import 'review_screen.dart';
 import 'stats_screen.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.autoShowOnboarding});
+
+  /// Overrides automatic first-launch onboarding display (useful in widget tests).
+  final bool? autoShowOnboarding;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -19,18 +23,99 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final ReaderController _controller = ReaderController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey _surahChipKey = GlobalKey();
+  final GlobalKey _settingsActionsKey = GlobalKey();
+  final GlobalKey _filterBarKey = GlobalKey();
+  final GlobalKey _readingAreaKey = GlobalKey();
+  final GlobalKey _bottomNavKey = GlobalKey();
+
+  bool _onboardingPrompted = false;
+  int? _spotlightStep;
 
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_maybeAutoShowOnboarding);
     _controller.bootstrap(initialSurah: 1);
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_maybeAutoShowOnboarding);
     _controller.dispose();
     super.dispose();
   }
+
+  void _maybeAutoShowOnboarding() {
+    if (_onboardingPrompted || _controller.loadState != ReaderLoadState.ready) {
+      return;
+    }
+    _onboardingPrompted = true;
+    final shouldAutoShow =
+        widget.autoShowOnboarding ?? !ReaderController.isRunningInWidgetTest();
+    if (!shouldAutoShow || _controller.onboardingSeen) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _openTutorial();
+      }
+    });
+  }
+
+  Future<void> _openTutorial() async {
+    final action = await showOnboardingTutorialDialog(context, _controller);
+    if (!mounted) return;
+    if (action == OnboardingAction.startSpotlightTour) {
+      _startSpotlightTour();
+    }
+  }
+
+  void _startSpotlightTour() {
+    _controller.closeStopDock();
+    _controller.setTab(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() => _spotlightStep = 0);
+      }
+    });
+  }
+
+  List<SpotlightStepSpec> _buildSpotlightSteps() => <SpotlightStepSpec>[
+        SpotlightStepSpec(
+          targetKey: _surahChipKey,
+          title: '١. فهرس السور والبحث السريع',
+          description:
+              'اضغط هنا لفتح فهرس السور الكامل (١١٤ سورة) والبحث باسم السورة أو رقمها.',
+        ),
+        SpotlightStepSpec(
+          targetKey: _filterBarKey,
+          title: '٢. تصفية الوقوف واختيار العالم',
+          description:
+              'اختر إمامًا محددًا (كالداني أو السجاوندي أو الأشموني) أو أخفِ وقوف المصحف المعتادة لإبراز الوقوف الإضافية.',
+        ),
+        SpotlightStepSpec(
+          targetKey: _readingAreaKey,
+          maxTargetHeight: 190,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          title: '٣. رموز الوقف والتمثيل اللوني',
+          description:
+              'انقر أي دائرة وقف بعد الكلمة لتلوين مقطع الوقف (ذهبي) والابتداء (أخضر) وعرض المعاني وأقوال العلماء والصفحات المصوّرة.',
+        ),
+        SpotlightStepSpec(
+          targetKey: _settingsActionsKey,
+          title: '٤. ألوان القراءات والقائمة الإضافية',
+          description:
+              'غيّر لون تمييز كلمات القراءات وحجم خط المصحف، أو افتح الإحصائيات وأعد تشغيل الجولة التعريفية من القائمة (⋮).',
+        ),
+        SpotlightStepSpec(
+          targetKey: _bottomNavKey,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          title: '٥. مصحف الوقوف · «مصحفي» · المراجعة',
+          description:
+              'تنقّل بين مصحف الوقف والابتداء، و«مصحفي» العثماني (٦٠٤ صفحات تحفظ وقوفك المختارة بتظليلها)، وقائمة المراجعة.',
+        ),
+      ];
 
   void _openDrawer() {
     _scaffoldKey.currentState?.openDrawer();
@@ -42,38 +127,71 @@ class _HomeShellState extends State<HomeShell> {
       listenable: _controller,
       builder: (context, _) {
         final dockOpen = _controller.stopDockOpen;
+        final tourActive = _spotlightStep != null;
         return PopScope(
-          // Android back / edge swipe: close dock first, don't exit the app.
-          canPop: !dockOpen,
+          // Android back / edge swipe: close spotlight or dock first, don't exit the app.
+          canPop: !dockOpen && !tourActive,
           onPopInvoked: (didPop) {
-            if (!didPop && _controller.stopDockOpen) {
+            if (didPop) return;
+            if (_spotlightStep != null) {
+              setState(() => _spotlightStep = null);
+            } else if (_controller.stopDockOpen) {
               _controller.closeStopDock();
             }
           },
-          child: Scaffold(
-            key: _scaffoldKey,
-            drawer: IndexDrawer(
-              controller: _controller,
-              onSurahSelected: () {
-                if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-                  Navigator.of(context).pop();
-                }
-              },
-            ),
-            backgroundColor: AppColors.parchment,
-            body: Column(
-              children: [
-                SafeArea(
-                  bottom: false,
-                  child: _TopBar(
-                    controller: _controller,
-                    onOpenDrawer: _openDrawer,
-                  ),
+          child: Stack(
+            children: [
+              Scaffold(
+                key: _scaffoldKey,
+                drawer: IndexDrawer(
+                  controller: _controller,
+                  onSurahSelected: () {
+                    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                      Navigator.of(context).pop();
+                    }
+                  },
                 ),
-                Expanded(child: _Body(controller: _controller)),
-                _BottomNav(controller: _controller),
-              ],
-            ),
+                backgroundColor: AppColors.parchment,
+                body: Column(
+                  children: [
+                    SafeArea(
+                      bottom: false,
+                      child: _TopBar(
+                        controller: _controller,
+                        onOpenDrawer: _openDrawer,
+                        onOpenTutorial: _openTutorial,
+                        onStartSpotlightTour: _startSpotlightTour,
+                        surahChipKey: _surahChipKey,
+                        settingsActionsKey: _settingsActionsKey,
+                      ),
+                    ),
+                    Expanded(
+                      child: _Body(
+                        controller: _controller,
+                        filterBarKey: _filterBarKey,
+                        readingAreaKey: _readingAreaKey,
+                      ),
+                    ),
+                    _BottomNav(
+                      key: _bottomNavKey,
+                      controller: _controller,
+                    ),
+                  ],
+                ),
+              ),
+              if (_spotlightStep != null)
+                SpotlightTourOverlay(
+                  steps: _buildSpotlightSteps(),
+                  stepIndex: _spotlightStep!,
+                  onNext: () => setState(() {
+                    _spotlightStep = _spotlightStep! + 1;
+                  }),
+                  onPrev: () => setState(() {
+                    _spotlightStep = (_spotlightStep! - 1).clamp(0, 99);
+                  }),
+                  onClose: () => setState(() => _spotlightStep = null),
+                ),
+            ],
           ),
         );
       },
@@ -82,9 +200,15 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.controller});
+  const _Body({
+    required this.controller,
+    this.filterBarKey,
+    this.readingAreaKey,
+  });
 
   final ReaderController controller;
+  final Key? filterBarKey;
+  final Key? readingAreaKey;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +243,11 @@ class _Body extends StatelessWidget {
         return IndexedStack(
           index: stackIndex,
           children: [
-            MushafScreen(controller: controller),
+            MushafScreen(
+              controller: controller,
+              filterBarKey: filterBarKey,
+              readingAreaKey: readingAreaKey,
+            ),
             MyMushafScreen(controller: controller),
             ReviewScreen(controller: controller),
           ],
@@ -132,10 +260,18 @@ class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.controller,
     required this.onOpenDrawer,
+    required this.onOpenTutorial,
+    required this.onStartSpotlightTour,
+    this.surahChipKey,
+    this.settingsActionsKey,
   });
 
   final ReaderController controller;
   final VoidCallback onOpenDrawer;
+  final VoidCallback onOpenTutorial;
+  final VoidCallback onStartSpotlightTour;
+  final Key? surahChipKey;
+  final Key? settingsActionsKey;
 
   @override
   Widget build(BuildContext context) {
@@ -174,22 +310,33 @@ class _TopBar extends StatelessWidget {
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: _SurahChip(
+                        key: surahChipKey,
                         controller: controller,
                         onTap: onOpenDrawer,
                       ),
                     ),
                   ),
-                  IconButton(
-                    key: const ValueKey<String>('display-settings-btn'),
-                    tooltip: 'إعدادات العرض والألوان',
-                    onPressed: () =>
-                        showDisplaySettingsSheet(context, controller),
-                    icon: const Icon(
-                      Icons.tune_rounded,
-                      color: AppColors.forestDeep,
-                    ),
+                  Row(
+                    key: settingsActionsKey,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const ValueKey<String>('display-settings-btn'),
+                        tooltip: 'إعدادات العرض والألوان',
+                        onPressed: () =>
+                            showDisplaySettingsSheet(context, controller),
+                        icon: const Icon(
+                          Icons.tune_rounded,
+                          color: AppColors.forestDeep,
+                        ),
+                      ),
+                      _OverflowMenu(
+                        controller: controller,
+                        onOpenTutorial: onOpenTutorial,
+                        onStartSpotlightTour: onStartSpotlightTour,
+                      ),
+                    ],
                   ),
-                  _OverflowMenu(controller: controller),
                 ],
               ),
             ],
@@ -202,6 +349,7 @@ class _TopBar extends StatelessWidget {
 
 class _SurahChip extends StatelessWidget {
   const _SurahChip({
+    super.key,
     required this.controller,
     required this.onTap,
   });
@@ -232,6 +380,7 @@ class _SurahChip extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
                   Icons.menu_book,
@@ -239,7 +388,7 @@ class _SurahChip extends StatelessWidget {
                   color: AppColors.forestDeep,
                 ),
                 const SizedBox(width: 6),
-                Expanded(
+                Flexible(
                   child: Text(
                     name,
                     maxLines: 1,
@@ -263,17 +412,28 @@ class _SurahChip extends StatelessWidget {
 }
 
 class _OverflowMenu extends StatelessWidget {
-  const _OverflowMenu({required this.controller});
+  const _OverflowMenu({
+    required this.controller,
+    required this.onOpenTutorial,
+    required this.onStartSpotlightTour,
+  });
 
   final ReaderController controller;
+  final VoidCallback onOpenTutorial;
+  final VoidCallback onStartSpotlightTour;
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      key: const ValueKey<String>('overflow-menu-btn'),
       tooltip: 'المزيد',
       icon: const Icon(Icons.more_vert, color: AppColors.forestDeep),
       onSelected: (value) {
-        if (value == 'colors') {
+        if (value == 'tutorial') {
+          onOpenTutorial();
+        } else if (value == 'spotlight') {
+          onStartSpotlightTour();
+        } else if (value == 'colors') {
           showDisplaySettingsSheet(context, controller);
         } else if (value == 'size') {
           _showSizeDialog(context);
@@ -288,6 +448,47 @@ class _OverflowMenu extends StatelessWidget {
         }
       },
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'tutorial',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.school_outlined,
+                size: 19,
+                color: AppColors.forestDeep,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'جولة تعريفية وطريقة الاستخدام',
+                  style: AppText.ui(size: 15),
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'spotlight',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.touch_app_outlined,
+                size: 19,
+                color: AppColors.forestDeep,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'جولة تفاعلية على الشاشة',
+                  style: AppText.ui(size: 15),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
         PopupMenuItem(
           value: 'colors',
           child: Text('ألوان القراءات والعرض', style: AppText.ui(size: 15)),
@@ -408,7 +609,7 @@ class _OverflowMenu extends StatelessWidget {
 }
 
 class _BottomNav extends StatelessWidget {
-  const _BottomNav({required this.controller});
+  const _BottomNav({super.key, required this.controller});
 
   final ReaderController controller;
 

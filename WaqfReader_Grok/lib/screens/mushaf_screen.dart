@@ -11,9 +11,16 @@ import '../widgets/stop_detail_dock.dart';
 import '../widgets/waqf_filter_bar.dart';
 
 class MushafScreen extends StatefulWidget {
-  const MushafScreen({super.key, required this.controller});
+  const MushafScreen({
+    super.key,
+    required this.controller,
+    this.filterBarKey,
+    this.readingAreaKey,
+  });
 
   final ReaderController controller;
+  final Key? filterBarKey;
+  final Key? readingAreaKey;
 
   @override
   State<MushafScreen> createState() => _MushafScreenState();
@@ -140,9 +147,10 @@ class _MushafScreenState extends State<MushafScreen> {
     final dockOpen = controller.stopDockOpen;
     return Column(
       children: [
-        WaqfFilterBar(controller: controller),
+        WaqfFilterBar(key: widget.filterBarKey, controller: controller),
         const OrnamentDivider(),
         Expanded(
+          key: widget.readingAreaKey,
           child: chunks.isEmpty
               ? const _EmptyReading()
               : Listener(

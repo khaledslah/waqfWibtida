@@ -462,6 +462,7 @@ class ReaderController extends ChangeNotifier {
   int? _cachedVisibleStopCount;
   bool _disposed = false;
   bool _warmingUp = false;
+  bool onboardingSeen = false;
 
   /// Kept name for mushaf screen compatibility — current surah ayahs.
   List<Ayah> get currentAyahs => yusufAyahs;
@@ -498,7 +499,7 @@ class ReaderController extends ChangeNotifier {
     }
   }
 
-  static bool _isRunningInWidgetTest() {
+  static bool isRunningInWidgetTest() {
     try {
       final name = WidgetsBinding.instance.runtimeType.toString();
       return name.contains('Test');
@@ -510,7 +511,7 @@ class ReaderController extends ChangeNotifier {
   /// Preloads all 114 Surahs into memory in the background (largest Surahs first)
   /// so switching to any Surah is a 0ms in-memory pointer swap.
   Future<void> _warmUpCatalogAssets() async {
-    if (_warmingUp || _disposed || _isRunningInWidgetTest()) return;
+    if (_warmingUp || _disposed || isRunningInWidgetTest()) return;
     _warmingUp = true;
     try {
       const priorityNumbers = <int>[
@@ -571,6 +572,11 @@ class ReaderController extends ChangeNotifier {
         quranSize = savedSize;
         changed = true;
       }
+      final seenTutorial = prefs.getBool('onboardingSeenV1') ?? false;
+      if (seenTutorial != onboardingSeen) {
+        onboardingSeen = seenTutorial;
+        changed = true;
+      }
       final savedPage = prefs.getInt('currentMushafPage');
       if (savedPage != null &&
           savedPage >= 1 &&
@@ -596,6 +602,17 @@ class ReaderController extends ChangeNotifier {
     if (changed) notifyListeners();
     unawaited(_pullAndPushServerReviewState());
     unawaited(WaqfReportService.flushPendingReports());
+  }
+
+  Future<void> markOnboardingSeen() async {
+    if (!onboardingSeen) {
+      onboardingSeen = true;
+      if (!_disposed) notifyListeners();
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('onboardingSeenV1', true);
+    } catch (_) {}
   }
 
   Future<void> _persistDisplayPrefs() async {

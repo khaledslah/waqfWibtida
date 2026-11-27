@@ -193,9 +193,9 @@ class _OnboardingTutorialDialogState extends State<OnboardingTutorialDialog> {
                           illustration: _WaqfIbtidaWashCard(),
                         ),
                         _SlidePage(
-                          title: 'القراءات والنسخ المصوّرة للكتب',
+                          title: 'القراءات وتصفّح الكتب المصوّرة',
                           subtitle:
-                              'تتلون الكلمات المرتبطة بقراءة قرآنية أخرى تلقائيًا بإطار منقّط قابل للتخصيص، مع إمكانية فتح الصفحات المصوّرة لكتب العلماء.',
+                              'تتلون كلمات القراءات بإطار منقّط قابل للتخصيص، ومن أي قولٍ لعالم يمكنك فتح كتابه المصوّر وتقليب صفحاته السابقة والتالية والتبديل للنص الرقمي.',
                           illustration: _QiraatAndBookCard(
                             controller: widget.controller,
                           ),
@@ -714,7 +714,7 @@ class _QiraatAndBookCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
               color: AppColors.sheet,
               borderRadius: BorderRadius.circular(8),
@@ -730,9 +730,9 @@ class _QiraatAndBookCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'منار الهدى للأشموني • عرض الصفحة المصوّرة',
+                    'الكتاب المصوّر: تقليب الصفحات 〈 ص ٤٨١ 〉 + النص الرقمي',
                     style: AppText.ui(
-                      size: 11.5,
+                      size: 11.2,
                       weight: FontWeight.w600,
                       color: AppColors.sheetText,
                     ),
@@ -863,16 +863,16 @@ class _QuickTipsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const tips = <(IconData, String)>[
       (
+        Icons.outlined_flag_rounded,
+        'أبلغ عن أي خطأ أو ملحوظة علمية عبر زر العَلَم (إبلاغ) لإدراج الموضع في قائمة المراجعة.',
+      ),
+      (
+        Icons.menu_book_outlined,
+        'اضغط رقم الصفحة أمام قول أي إمام لتصفّح كتابه الأصلي المصوّر وتقليب صفحاته.',
+      ),
+      (
         Icons.touch_app_outlined,
-        'اضغط مطوّلًا على أي كلمة أو رقم آية لنسخ الآية أو مشاركتها.',
-      ),
-      (
-        Icons.tune_rounded,
-        'غيّر لون تمييز القراءات وحجم خط المصحف من زر الإعدادات أعلى الشاشة.',
-      ),
-      (
-        Icons.help_outline_rounded,
-        'يمكنك إعادة فتح هذه الجولة التعريفية في أي وقت من القائمة العلوية (⋮).',
+        'اضغط مطوّلًا على أي كلمة أو رقم آية لنسخ الآية أو مشاركتها، وأعد فتح الجولة من القائمة (⋮).',
       ),
     ];
 

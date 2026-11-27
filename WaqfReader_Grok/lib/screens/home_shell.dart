@@ -111,9 +111,9 @@ class _HomeShellState extends State<HomeShell> {
         SpotlightStepSpec(
           targetKey: _bottomNavKey,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          title: '٥. مصحف الوقوف · «مصحفي» · المراجعة',
+          title: '٥. مصحف الوقوف · «مصحفي» · المراجعة والإبلاغ',
           description:
-              'تنقّل بين مصحف الوقف والابتداء، و«مصحفي» العثماني (٦٠٤ صفحات تحفظ وقوفك المختارة بتظليلها)، وقائمة المراجعة.',
+              'تنقّل بين مصحف الدراسة، و«مصحفي» العثماني (٦٠٤ صفحات)، وتبويب «مراجعة» لمتابعة المواضع المُبلّغ عنها وتدقيقها.',
         ),
       ];
 
